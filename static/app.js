@@ -56,6 +56,7 @@ function linhaEdicaoHistorico(h) {
 function renderHistorico() {
   const corpo = document.getElementById("corpo-historico");
   corpo.innerHTML = "";
+  document.getElementById("contagem-historico").textContent = "";
 
   // Linhas gravadas no mesmo momento pertencem ao mesmo aporte.
   const blocos = [];
@@ -67,6 +68,11 @@ function renderHistorico() {
     }
     bloco.linhas.push(h);
     bloco.total += Number(h.valor_investido);
+  }
+
+  if (blocos.length > 0) {
+    document.getElementById("contagem-historico").textContent =
+      blocos.length + (blocos.length === 1 ? " aporte salvo" : " aportes salvos");
   }
 
   for (const b of blocos) {
@@ -155,7 +161,11 @@ async function acaoHistorico(evento) {
 function renderResultados(resultados) {
   const corpo = document.getElementById("corpo-resultados");
   corpo.innerHTML = "";
-  if (!resultados) return;
+  let temOrdens = false;
+  if (!resultados) {
+    marcarOrdensProntas(false);
+    return;
+  }
 
   // Maior defasagem primeiro; quem nao vai receber aporte fica no fim.
   const ordenados = resultados.slice().sort(
@@ -164,14 +174,23 @@ function renderResultados(resultados) {
 
   for (const r of ordenados) {
     const aporta = r.status === APORTAR && Number(r.aporte_recomendado) > 0;
+    if (aporta) temOrdens = true;
     const linha = document.createElement("tr");
     linha.innerHTML =
       "<td>" + r.ticker + "</td>" +
-      "<td>" + (aporta ? moeda(r.aporte_recomendado) : "-") + "</td>" +
-      "<td>" + (aporta ? r.qtd_comprar : "-") + "</td>" +
+      "<td class=\"aporte\">" + (aporta ? moeda(r.aporte_recomendado) : "-") + "</td>" +
+      "<td class=\"qtd\">" + (aporta ? "<span class=\"cotas\">" + r.qtd_comprar + " cotas</span>" : "-") + "</td>" +
       "<td>" + (aporta ? moeda(r.sobra) : "-") + "</td>";
     corpo.appendChild(linha);
   }
+  marcarOrdensProntas(temOrdens);
+}
+
+function marcarOrdensProntas(ativo) {
+  document.getElementById("bolinha").classList.toggle("ativa", ativo);
+  const selo = document.getElementById("selo-ordens");
+  selo.classList.toggle("ativo", ativo);
+  selo.textContent = ativo ? "Ordens prontas" : "";
 }
 
 function renderTotais(totais) {
@@ -211,11 +230,13 @@ function renderCarteira(resultados) {
       "<td class=\"col-pct\"><input type=\"text\" data-ticker=\"" + a.ticker + "\" data-campo=\"pct_alvo\" value=\"" + pctParaTela(a.pct_alvo) + "\"></td>" +
       "<td>" + (r ? percentual(r.pct_atual) : "-") + "</td>" +
       "<td>" + (r && r.status === APORTAR ? moeda(r.defasagem) : "-") + "</td>" +
-      "<td class=\"col-x\"><button class=\"btn-remover\" data-ticker=\"" + a.ticker + "\" title=\"Remover\">x</button></td>";
+      "<td class=\"col-x\"><button class=\"btn-remover\" data-ticker=\"" + a.ticker + "\" title=\"Remover\">×</button></td>";
 
     corpo.appendChild(linha);
   }
   renderTotalPctAlvo();
+  document.getElementById("contagem-ativos").textContent =
+    carteira.length + (carteira.length === 1 ? " ativo cadastrado" : " ativos cadastrados");
 }
 
 async function recalcular() {
@@ -343,6 +364,8 @@ async function atualizarCotacoes() {
   await recalcular();
 }
 
+// Os botoes ficam dentro do titulo recolhivel; sem isso, clicar neles fecharia o historico.
+document.querySelector(".barra-historico").addEventListener("click", (evento) => evento.preventDefault());
 document.getElementById("corpo-historico").addEventListener("click", acaoHistorico);
 document.getElementById("btn-desfazer").addEventListener("click", () => enviarHistorico("POST", "/api/historico/desfazer"));
 document.getElementById("btn-refazer").addEventListener("click", () => enviarHistorico("POST", "/api/historico/refazer"));
