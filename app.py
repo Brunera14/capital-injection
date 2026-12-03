@@ -132,9 +132,9 @@ def api_salvar_ativo():
         ativo = {
             "ticker": ticker,
             "tipo": dados.get("tipo", TIPO_PADRAO),
-            "qtd": ler_decimal(dados["qtd"], "Sua Qtd."),
+            "qtd": ler_decimal(dados.get("qtd") or "1", "Sua Qtd."),
             "preco_atual": preco,
-            "pct_alvo": ler_decimal(dados["pct_alvo"], "% Alvo"),
+            "pct_alvo": ler_decimal(dados.get("pct_alvo") or "0.1", "% Alvo"),
             "preco_origem": preco_origem,
             "atualizado_em": atualizado_em or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
@@ -186,6 +186,11 @@ def api_consolidar():
 def api_atualizar_cotacoes():
     resultado = cotacao.atualizar_cotacoes(get_conn())
     return jsonify(resultado)
+
+
+@app.route("/api/tickers", methods=["GET"])
+def api_tickers():
+    return jsonify(cotacao.buscar_tickers(request.args.get("q")))
 
 
 def ler_data(valor):

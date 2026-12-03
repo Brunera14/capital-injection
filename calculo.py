@@ -6,15 +6,27 @@ NAO_APORTAR = "NAO_APORTAR"
 TIPOS_COTA_INTEIRA = {"Acao", "FII", "ETF"}
 
 
+def _formatar_pct(valor):
+    # 150.00 vira "150" e 33.50 vira "33.5", sem casas decimais sobrando.
+    texto = format(valor.normalize(), "f")
+    return texto.replace(".", ",")
+
+
 def calcular_aporte(ativos, aporte):
     total_atual = sum((a["qtd"] * a["preco"] for a in ativos), Decimal("0"))
     total_pos = total_atual + aporte
 
     soma_pct_alvo = sum((a["pct_alvo"] for a in ativos), Decimal("0"))
     if soma_pct_alvo != Decimal("1"):
+        diferenca = _formatar_pct(abs(soma_pct_alvo - 1) * 100)
+        if soma_pct_alvo > 1:
+            raise ValueError(
+                "Os percentuais somam mais de 100%. Reduza " + diferenca
+                + "% para fechar a porcentagem alvo."
+            )
         raise ValueError(
-            "A soma do percentual alvo dos ativos deve ser 100%, mas e "
-            + str(soma_pct_alvo * 100) + "%."
+            "Os percentuais somam menos de 100%. Adicione " + diferenca
+            + "% para fechar a porcentagem alvo."
         )
 
     resultados = []

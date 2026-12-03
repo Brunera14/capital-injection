@@ -135,7 +135,7 @@ async function acaoHistorico(evento) {
 
   if (acao === "excluir-bloco") {
     const data = linha.dataset.data;
-    if (!confirm("Excluir o aporte inteiro de " + data + "? As quantidades serao tiradas da carteira.")) return;
+    if (!(await confirmar("Excluir o aporte inteiro de " + data + "? As quantidades serao tiradas da carteira.", "Excluir", true))) return;
     await enviarHistorico("POST", "/api/historico/excluir-bloco", { data: data });
     return;
   }
@@ -153,7 +153,7 @@ async function acaoHistorico(evento) {
       await enviarHistorico("POST", "/api/historico", valores);
     }
   } else if (acao === "excluir") {
-    if (!confirm("Excluir esta linha? A quantidade sera tirada da carteira.")) return;
+    if (!(await confirmar("Excluir esta linha? A quantidade sera tirada da carteira.", "Excluir", true))) return;
     await enviarHistorico("DELETE", "/api/historico/" + id);
   }
 }
@@ -299,7 +299,7 @@ async function editarCampo(ticker, campo, valorTexto) {
 }
 
 async function removerAtivo(ticker) {
-  if (!confirm("Remover " + ticker + " da carteira?")) return;
+  if (!(await confirmar("Remover " + ticker + " da carteira?", "Remover", true))) return;
   await fetch("/api/ativos/" + encodeURIComponent(ticker), { method: "DELETE" });
   await carregarCarteira();
   await recalcular();
@@ -312,8 +312,8 @@ async function adicionarAtivo(evento) {
 
   const ativo = {
     ticker: dados.get("ticker"),
-    qtd: dados.get("qtd"),
-    pct_alvo: String(Number(dados.get("pct_alvo")) / 100),
+    qtd: dados.get("qtd") || "1",
+    pct_alvo: String(Number(dados.get("pct_alvo") || 10) / 100),
   };
 
   const ok = await salvarAtivo(ativo);
@@ -325,7 +325,7 @@ async function adicionarAtivo(evento) {
 }
 
 async function consolidar() {
-  if (!confirm("Consolidar o aporte? As quantidades da carteira serao atualizadas.")) return;
+  if (!(await confirmar("Consolidar o aporte? As quantidades da carteira serao atualizadas.", "Consolidar"))) return;
   const aporte = document.getElementById("input-aporte").value || "0";
   const resp = await fetch("/api/consolidar", {
     method: "POST",
@@ -338,7 +338,6 @@ async function consolidar() {
     return;
   }
 
-  alert(dados.mensagem);
   document.getElementById("input-aporte").value = "0";
   await carregarCarteira();
   await carregarHistorico();
@@ -398,4 +397,112 @@ document.getElementById("corpo-carteira").addEventListener("click", (evento) => 
   await carregarCarteira();
   await carregarHistorico();
   await recalcular();
+})();
+
+// Janelinha no estilo do app, no lugar do confirm e do alert do navegador.
+function abrirModal(mensagem, botoes) {
+  return new Promise((resolver) => {
+    const fundo = document.createElement("div");
+    fundo.className = "modal-fundo";
+    const caixa = document.createElement("div");
+    caixa.className = "modal";
+    caixa.setAttribute("role", "dialog");
+    const texto = document.createElement("p");
+    texto.textContent = mensagem;
+    const barra = document.createElement("div");
+    barra.className = "modal-botoes";
+
+    function fechar(valor) {
+      document.removeEventListener("keydown", teclado);
+      fundo.remove();
+      resolver(valor);
+    }
+    function teclado(e) {
+      if (e.key === "Escape") fechar(false);
+    }
+
+    let principal = null;
+    botoes.forEach((b) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.textContent = b.texto;
+      el.className = b.classe;
+      el.addEventListener("click", () => fechar(b.valor));
+      barra.appendChild(el);
+      if (b.principal) principal = el;
+    });
+
+    caixa.append(texto, barra);
+    fundo.appendChild(caixa);
+    fundo.addEventListener("click", (e) => {
+      if (e.target === fundo) fechar(false);
+    });
+    document.addEventListener("keydown", teclado);
+    document.body.appendChild(fundo);
+    if (principal) principal.focus();
+  });
+}
+
+function confirmar(mensagem, textoOk, perigo) {
+  return abrirModal(mensagem, [
+    { texto: "Cancelar", classe: "btn-fantasma", valor: false },
+    { texto: textoOk || "Confirmar", classe: perigo ? "btn-perigo" : "btn-primario", valor: true, principal: true },
+  ]);
+}
+
+// Sugestoes de ticker enquanto digita.
+(function () {
+  const campo = document.querySelector('#form-ativo input[name="ticker"]');
+  const lista = document.getElementById("lista-sugestoes");
+  if (!campo || !lista) return;
+  let temporizador = null;
+  let pedido = 0;
+
+  function esconder() {
+    lista.hidden = true;
+    lista.innerHTML = "";
+  }
+
+  function mostrar(tickers) {
+    lista.innerHTML = "";
+    if (!tickers.length) return esconder();
+    tickers.forEach((sugestao) => {
+      const t = sugestao.ticker;
+      const item = document.createElement("li");
+      const codigo = document.createElement("strong");
+      codigo.textContent = t;
+      const nome = document.createElement("span");
+      nome.textContent = sugestao.nome;
+      item.append(codigo, nome);
+      // mousedown vem antes do blur do campo, entao o clique nao se perde.
+      item.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        campo.value = t;
+        esconder();
+        document.querySelector('#form-ativo input[name="qtd"]').focus();
+      });
+      lista.appendChild(item);
+    });
+    lista.hidden = false;
+  }
+
+  campo.addEventListener("input", () => {
+    clearTimeout(temporizador);
+    const texto = campo.value.trim();
+    if (texto.length < 2) return esconder();
+    temporizador = setTimeout(async () => {
+      const meu = ++pedido;
+      try {
+        const resp = await fetch("/api/tickers?q=" + encodeURIComponent(texto));
+        const tickers = await resp.json();
+        if (meu === pedido) mostrar(tickers);
+      } catch (e) {
+        esconder();
+      }
+    }, 60);
+  });
+  campo.addEventListener("blur", esconder);
+  campo.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") esconder();
+  });
 })();

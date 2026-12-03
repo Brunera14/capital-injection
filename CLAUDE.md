@@ -32,3 +32,10 @@ Leia antes de codar, nesta ordem:
 3. Banco SQLite, consolidar e histórico (issue #86)
 4. Tela de uma página (issue #85)
 5. Cotações via brapi com preço manual de reserva (issue #84)
+
+## Rodar a apresentação (quando o Bruno pedir "roda o capital injection")
+Não pergunte nada, só execute:
+1. Se a pasta do projeto ainda não existe neste computador, clone `https://github.com/Brunera14/capital-injection.git` e entre nela. Se já existe, rode `git pull`.
+2. Confirme que existe o arquivo `.env` com `BRAPI_TOKEN=...` (ele não vem do GitHub). Se faltar, avise o Bruno para copiar do outro computador.
+3. Rode `apresentacao.bat` (instala as dependências, recarrega o cenário da apresentação e abre o app em http://127.0.0.1:5000). Se o `.bat` falhar, faça manual: `python -m pip install -r requirements.txt`, `python seed_apresentacao.py`, `python app.py`.
+4. Diga ao Bruno que está pronto. O roteiro e os números esperados estão em `seed_apresentacao.py`.

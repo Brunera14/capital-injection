@@ -82,3 +82,61 @@ def atualizar_cotacoes(conn):
         )
 
     return {"atualizados": atualizados, "falhas": falhas, "aviso": aviso}
+
+
+_CATALOGO = None
+
+
+def _carregar_catalogo():
+    # Baixa a lista de ativos da B3 (ticker e nome) uma vez so e guarda na memoria.
+    # Sao cerca de 2 mil itens, o que e leve.
+    global _CATALOGO
+    if _CATALOGO is not None:
+        return _CATALOGO
+    token = os.getenv("BRAPI_TOKEN")
+    headers = {"Authorization": "Bearer " + token} if token else {}
+    itens = []
+    pagina = 1
+    try:
+        while pagina <= 5:
+            resposta = requests.get(
+                URL_BASE + "list",
+                params={"limit": 2000, "page": pagina},
+                headers=headers,
+                timeout=8,
+            )
+            resposta.raise_for_status()
+            dados = resposta.json()
+            itens += dados.get("stocks") or []
+            if not dados.get("hasNextPage"):
+                break
+            pagina += 1
+    except (requests.RequestException, ValueError):
+        return []  # nao guarda: tenta de novo na proxima digitacao
+    _CATALOGO = [
+        (i["stock"], (i.get("name") or ""), i.get("type"))
+        for i in itens
+        if i.get("stock") and not i["stock"].endswith("F")
+    ]
+    return _CATALOGO
+
+
+def buscar_tickers(texto):
+    # Sugestoes para o campo de ticker, por ticker ou por nome da empresa.
+    texto = (texto or "").strip().upper()
+    if len(texto) < 2:
+        return []
+    ordem_tipo = {"stock": 0, "fund": 1}
+    achados = []
+    for ticker, nome, tipo in _carregar_catalogo():
+        if ticker.startswith(texto):
+            grupo = 0
+        elif texto in nome.upper():
+            grupo = 1
+        elif texto in ticker:
+            grupo = 2
+        else:
+            continue
+        achados.append((grupo, ordem_tipo.get(tipo, 2), ticker, nome))
+    achados.sort()
+    return [{"ticker": t, "nome": n} for _, _, t, n in achados[:8]]

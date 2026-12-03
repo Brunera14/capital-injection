@@ -64,9 +64,12 @@
       </div>
       <form id="form-ativo" class="rodape-cartao">
         <div class="campos-novo">
-          <input type="text" name="ticker" placeholder="Ticker" class="campo-ticker" required>
-          <input type="text" name="qtd" placeholder="Qtd" class="campo-laranja" required>
-          <input type="text" name="pct_alvo" placeholder="% Alvo" class="campo-laranja" required>
+          <div class="caixa-sugestoes">
+            <input type="text" name="ticker" placeholder="Ticker" class="campo-ticker" autocomplete="off" required>
+            <ul id="lista-sugestoes" class="sugestoes" hidden></ul>
+          </div>
+          <input type="text" name="qtd" placeholder="Qtd" class="campo-laranja">
+          <input type="text" name="pct_alvo" placeholder="% Alvo" class="campo-laranja">
           <button type="submit" class="btn-adicionar">+ Adicionar ativo</button>
         </div>
         <span id="contagem-ativos" class="nota"></span>
@@ -106,7 +109,7 @@
       </div>
     </section>
 
-    <details class="cartao historico" open>
+    <details class="cartao historico">
       <summary>
         <div class="cartao-titulo">
           <span class="seta"></span>
